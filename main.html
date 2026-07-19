@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Keometry Dash v1.0</title>
+
+<script src="https://cdn.pubnub.com/sdk/javascript/pubnub.7.2.2.min.js"></script>
+
+<style>
+*{
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+    user-select: none;
+}
+
+body {
+    background: linear-gradient(#48c6ff, #0066ff);
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: white;
+    text-align: center;
+}
+
+.hidden { display: none !important; }
+
+/* Boot Screen */
+#boot {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: linear-gradient(#3ea9ff, #005be0);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 30;
+}
+#boot h1 { font-size: 60px; text-shadow: 4px 4px black; color: #ffd800; }
+.bar { margin-top: 40px; width: 300px; height: 24px; background: #222; border: 4px solid white; border-radius: 20px; overflow: hidden; }
+.fill { height: 100%; width: 0%; background: lime; animation: load 1.2s linear forwards; }
+@keyframes load { from { width: 0%; } to { width: 100%; } }
+
+/* Screens Setup */
+.screen {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    background: linear-gradient(#1082c4, #04306e);
+    padding: 10px;
+    overflow-y: auto;
+}
+
+.title-branding {
+    font-size: 42px; font-weight: 900; margin-bottom: 10px; color: #ffffff;
+    text-shadow: -3px -3px 0 #000, 3px -3px 0 #000, -3px 3px 0 #000, 3px 3px 0 #000, 4px 6px 0px rgba(0,0,0,0.6);
+}
+.title-branding span { color: #00ffff; }
+
+.star-counter-bar {
+    background: rgba(0,0,0,0.4); border: 2px solid #ffd800; border-radius: 20px;
+    padding: 6px 16px; font-size: 16px; font-weight: bold; color: #ffd800;
+    margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+}
+
+.user-badge-bar {
+    font-size: 14px; font-weight: bold; color: #fff; background: rgba(0,0,0,0.6);
+    padding: 6px 14px; border-radius: 12px; margin-bottom: 10px; border: 2px solid #ffd800;
+    cursor: pointer; display: inline-block;
+}
+.user-badge-bar:active { transform: scale(0.98); }
+
+button {
+    width: 210px; padding: 10px; margin: 5px; font-size: 18px; font-weight: bold;
+    background: #ffd800; border: 4px solid orange; border-radius: 12px; color: #333;
+    cursor: pointer; box-shadow: 0px 4px black; transition: .1s;
+}
+button:active { transform: scale(0.95); box-shadow: 0px 2px black; }
+
+/* Sign In / Search User Box Styles */
+.login-box {
+    background: rgba(0,0,0,0.5); border: 3px solid white; border-radius: 15px;
+    padding: 15px; width: 90%; max-width: 320px; display: flex; flex-direction: column; gap: 8px;
+    margin-bottom: 10px;
+}
+.login-box h3 { font-size: 16px; color: #00ffff; text-shadow: 1px 1px black; }
+.login-box input {
+    padding: 10px; border-radius: 8px; border: 2px solid #ffd800; font-size: 14px; font-weight: bold; text-align: center;
+}
+
+/* Modals / Profile Windows */
+.modal-overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center; z-index: 40;
+}
+.modal-box {
+    background: #1565c0; border: 4px solid #ffd800; border-radius: 15px; padding: 18px;
+    width: 90%; max-width: 340px; text-align: center; box-shadow: 0 0 15px black;
+}
+.mod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.mod-btn { width: auto; font-size: 13px; padding: 8px; margin: 0; }
+
+/* Leaderboard Board */
+.leaderboard-container {
+    background: rgba(0, 0, 0, 0.6); border: 4px solid #ffd800; border-radius: 15px;
+    padding: 15px; width: 90%; max-width: 320px; margin-bottom: 15px;
+}
+.leaderboard-row {
+    display: flex; justify-content: space-between; padding: 8px 12px;
+    border-bottom: 1px dashed rgba(255,255,255,0.3); font-weight: bold;
+}
+
+/* Skins Panel Scrollable Layout */
+.skins-container-scroll {
+    width: 95%; max-width: 340px; max-height: 280px; overflow-y: auto;
+    background: rgba(0,0,0,0.3); padding: 8px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.2);
+    margin-bottom: 10px;
+}
+.skins-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.cube-display { width: 100%; padding: 8px; border: 4px solid white; border-radius: 12px; font-weight: bold; cursor: pointer; position: relative; text-align: left; }
+.cube-display.selected { border-color: #ffd800 !important; box-shadow: 0 0 12px #ffd800; }
+.cube-display.selected::after { content: "✓"; position: absolute; right: 15px; top: 25%; font-size: 20px; color: #ffd800; }
+.unlock { background: #43a047; }
+.lock { background: #d32f2f; cursor: not-allowed; opacity: 0.85; }
+
+/* Level Select Design */
+.selector { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.arrow { width: 50px; font-size: 20px; }
+.levelBox {
+    width: 280px; background: #1e88e5; padding: 12px; border: 4px solid white;
+    border-radius: 15px; box-shadow: 0px 5px black; display: flex; flex-direction: column; align-items: center;
+}
+.difficulty-container { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.diff-icon { width: 32px; height: 32px; background: #00e5ff; border: 2px solid white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 16px; }
+.diff-text { font-weight: bold; color: #00ffff; text-shadow: 1px 1px black; }
+.id-tag { font-size: 13px; color: #ffd800; font-weight: bold; }
+.author-tag { font-size: 12px; color: #b2ff59; font-weight: bold; margin-top: 2px; }
+
+/* Social Bars */
+.social-bar { display: flex; gap: 12px; margin: 4px 0; font-size: 13px; font-weight: bold; }
+.like-btn { background: #4caf50; border: 2px solid white; border-radius: 6px; padding: 2px 6px; font-size: 11px; width: auto; box-shadow: none; margin: 0; color: white; }
+.dislike-btn { background: #f44336; border: 2px solid white; border-radius: 6px; padding: 2px 6px; font-size: 11px; width: auto; box-shadow: none; margin: 0; color: white; }
+
+/* Comments Window */
+.comments-box { width: 100%; background: rgba(0,0,0,0.4); border-radius: 8px; padding: 6px; margin-top: 6px; max-height: 70px; overflow-y: auto; text-align: left; font-size: 11px; }
+.comment-line { border-bottom: 1px solid rgba(255,255,255,0.1); padding: 2px 0; }
+.comment-input-row { display: flex; gap: 4px; width: 100%; margin-top: 4px; }
+.comment-in { flex: 1; padding: 4px; font-size: 11px; border-radius: 4px; border: none; }
+.comment-btn { width: 50px; padding: 4px; font-size: 11px; margin: 0; border: none; border-radius: 4px; background: #ffd800; box-shadow: none; }
+
+/* Advanced Creator Layout */
+.creator-container { display: flex; flex-direction: column; width: 98vw; max-width: 620px; background: #0c3c78; border: 3px solid white; border-radius: 12px; padding: 6px; }
+.grid-preview { width: 100%; height: 160px; background: #051a36; border: 2px solid #1565c0; position: relative; overflow-x: auto; display: grid; grid-template-rows: repeat(7, 22px); grid-auto-flow: column; }
+.build-item { width: 22px; height: 22px; border: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: center; align-items: center; font-size: 10px; cursor: pointer; }
+.build-item.selected-tile { background: rgba(255,216,0,0.3) !important; border: 1px solid #ffd800; }
+
+.tab-headers { display: flex; width: 100%; border-bottom: 2px solid white; margin-top: 4px; }
+.tab-link { flex: 1; background: #1565c0; color: white; font-size: 12px; padding: 6px; border: none; border-radius: 4px 4px 0 0; margin: 0 2px; text-align: center; font-weight: bold; box-shadow: none;}
+.tab-link.active-tab { background: white; color: black; }
+.tab-content { background: rgba(0,0,0,0.2); padding: 6px; border-radius: 0 0 6px 6px; display: none; min-height: 75px; }
+.tab-content.active-view { display: block; }
+
+.editor-tools { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
+.tool-btn { width: 78px; font-size: 10px; padding: 5px 1px; background: #90caf9; border: 1px solid white; box-shadow: none; color: black; margin: 1px; }
+.tool-btn.active { background: #ffd800; border-color: orange; font-weight: bold; }
+.creator-inputs { display: flex; gap: 4px; width: 100%; margin-bottom: 4px; }
+.creator-input { flex: 1; padding: 4px; border-radius: 6px; border: 2px solid #ffd800; font-size: 12px; font-weight: bold; text-align: center; }
+
+/* Search Engine View */
+.search-box { display: flex; gap: 8px; margin: 12px 0; width: 90%; max-width: 300px; }
+.search-input { flex: 1; padding: 8px; font-size: 16px; border-radius: 8px; border: 3px solid #ffd800; text-align: center; }
+
+/* Game Engine Area */
+#game { background: #00102a; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.game-container { position: relative; width: 100%; max-width: 600px; height: 300px; background: #081e3f; border: 4px solid #fff; border-radius: 10px; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; }
+#pauseBtn { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; padding: 0; font-size: 16px; background: rgba(255, 216, 0, 0.8); border: 2px solid orange; border-radius: 50%; z-index: 5; box-shadow: none; }
+
+#pauseMenu, #endScreen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 15; }
+.settings-box { background: #1565c0; border: 4px solid white; border-radius: 15px; padding: 15px; width: 85%; max-width: 320px; }
+.setting-item { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; font-size: 14px; font-weight: bold; }
+.switch { position: relative; display: inline-block; width: 40px; height: 20px; }
+.switch input { display: none; }
+.slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .3s; border-radius: 20px; }
+.slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; }
+input:checked + .slider { background-color: #00e676; }
+input:checked + .slider:before { transform: translateX(20px); }
+
+.game-controls { margin-top: 10px; display: flex; gap: 8px; }
+.game-btn { width: 130px; padding: 10px; font-size: 16px; }
+#jumpBtn { background: #00e676; border-color: #00a852; }
+</style>
+</head>
+<body>
+
+<div id="boot">
+    <h1>KDEVS</h1>
+    <h2>Keometry Dash v1.0</h2>
+    <div class="bar"><div class="fill" id="loadingBar"></div></div>
+    <p>Loading Cloud Network Engine...</p>
+</div>
+
+<div id="menu" class="screen hidden">
+    <div class="star-counter-bar">⭐ Stars: <span id="starCounter">0</span></div>
+    <div class="user-badge-bar" id="userStatusBar" onclick="openProfileModal()">Status: Guest (Click to view Profile)</div>
+    <h1 class="title-branding"><span>K</span>EOMETRY DASH</h1>
+    <h3 style="color:#00ffff; font-size:14px; margin-bottom:15px; font-weight:bold;">Game: v1.0 | Creator: v1.0</h3>
+    <button id="playBtn">PLAY</button>
+    <button id="creatorMenuBtn">CREATOR v1.0</button>
+    <button id="accountMenuBtn" style="background:#00e676; border-color:#00a852;">SIGN IN TAB</button>
+    <button id="leaderboardMenuBtn" style="background:#8e24aa; border-color:#5c1280; color:white;">LEADERBOARD</button>
+    <button id="skinBtn">SKINS</button>
+</div>
+
+<div id="profileModal" class="modal-overlay hidden">
+    <div class="modal-box">
+        <h3 style="color:#ffd800; margin-bottom:8px;" id="profileModalTitle">PROFILE INFO</h3>
+        <p style="font-size:14px; color:#ffeb3b; font-weight:bold; margin-bottom:5px;" id="profId">User ID: N/A</p>
+        <p style="font-size:16px; font-weight:bold; margin-bottom:5px;" id="profName">Username: Guest</p>
+        <p style="font-size:14px; color:#ccc; margin-bottom:12px;" id="profRole">Role: Standard Player</p>
+        
+        <div id="modSelectionContainer" class="hidden" style="background:rgba(0,0,0,0.3); padding:10px; border-radius:10px; border:1px solid #ffd800; margin-bottom:12px;">
+            <p style="font-size:12px; color:#ffeb3b; font-weight:bold; margin-bottom:6px;">SELECT MOD RANK:</p>
+            <div class="mod-grid" style="grid-template-columns: 1fr;">
+                <button class="mod-btn" style="background:#ff3d00; color:white; margin:2px;" onclick="changeModRank('ELDER')">🔴 ELDER MOD</button>
+                <button class="mod-btn" style="background:#2979ff; color:white; margin:2px;" onclick="changeModRank('SECONDARY')">🔵 SECONDARY MOD</button>
+                <button class="mod-btn" style="background:#ffea00; color:black; margin:2px;" onclick="changeModRank('STARTER')">🟡 STARTER MOD</button>
+            </div>
+        </div>
+        <button style="width:100%; background:#555; border-color:#333;" onclick="closeProfileModal()">CLOSE</button>
+    </div>
+</div>
+
+<div id="accountScreen" class="screen hidden">
+    <h1 class="title-branding" style="font-size:32px; margin-bottom:15px;">SIGN IN TAB</h1>
+    
+    <div class="login-box" id="loginBoxContainer">
+        <h3>ACCOUNT LOGIN</h3>
+        <input type="text" id="usernameIn" placeholder="User">
+        <input type="password" id="passwordIn" placeholder="Password">
+        <button id="loginSubmitBtn" style="width:100%; margin:5px 0 0 0;">LOGIN</button>
+    </div>
+    <div class="login-box hidden" id="logoutBoxContainer">
+        <h3 id="loggedInMsg" style="color:#ffd800;">Logged In</h3>
+        <button id="logoutSubmitBtn" style="width:100%; background:#d32f2f; border-color:#9a0007; color:white; margin:0;">LOGOUT</button>
+    </div>
+
+    <div class="login-box" style="border-color: #00ffff;">
+        <h3 style="color: #00ffff;">SEARCH USER ENGINE</h3>
+        <input type="number" id="userSearchInput" placeholder="Enter User ID (e.g. 1)">
+        <button id="userSearchSubmitBtn" style="width:100%; background:#00e5ff; border-color:#00b8d4; color:black; margin:4px 0 0 0;">SEARCH USER</button>
+    </div>
+
+    <button id="accountBack" style="margin-top:15px;">BACK</button>
+</div>
+
+<div id="modRateModal" class="modal-overlay hidden">
+    <div class="modal-box">
+        <h3 style="color:#ffd800; margin-bottom:5px;">MODERATOR DECISION</h3>
+        <p style="font-size:11px; margin-bottom:10px;">Select official custom level target rating tier:</p>
+        <div class="mod-grid">
+            <button class="mod-btn" onclick="applyModRate('EASY', '🔵')">EASY</button>
+            <button class="mod-btn" onclick="applyModRate('NORMAL', '🟢')">NORMAL</button>
+            <button class="mod-btn" onclick="applyModRate('HARD', '🟡')">HARD</button>
+            <button class="mod-btn" onclick="applyModRate('HARDER', '🟠')">HARDER</button>
+        </div>
+        <div style="margin-top:10px; border-top:1px solid rgba(255,255,255,0.2); padding-top:8px;">
+            <button class="mod-btn" style="background:#e53935; border-color:#b71c1c; width:100%;" onclick="toggleDemonSubMenu()">DEMON... 👹</button>
+        </div>
+        <div class="mod-grid hidden" id="demonSubMenu" style="margin-top:5px; background:rgba(0,0,0,0.3); padding:5px; border-radius:8px;">
+            <button class="mod-btn" style="background:#333; color:white;" onclick="applyModRate('EASY DEMON', '👹')">EASY DEMON</button>
+            <button class="mod-btn" style="background:#333; color:white;" onclick="applyModRate('MEDIUM DEMON', '👹')">MED DEMON</button>
+            <button class="mod-btn" style="background:#333; color:white;" onclick="applyModRate('HARD DEMON', '👹')">HARD DEMON</button>
+            <button class="mod-btn" style="background:#333; color:white;" onclick="applyModRate('EXTREME DEMON', '💀')">EXTREME DEMON</button>
+        </div>
+        <button style="width:100%; margin-top:12px; background:#555; border-color:#333;" onclick="closeModModal()">CANCEL</button>
+    </div>
+</div>
+
+<div id="leaderboardScreen" class="screen hidden">
+    <h1 class="title-branding" style="font-size:32px;">LEADERBOARD</h1>
+    <div class="leaderboard-container">
+        <div class="leaderboard-row" style="color:#ffd800; font-size:16px; border-bottom:2px solid #ffd800;">
+            <span>PLAYER</span>
+            <span>STARS</span>
+        </div>
+        <div class="leaderboard-row" style="color:lime;">
+            <span>1. You</span>
+            <span id="playerStarRank">0 ⭐</span>
+        </div>
+        <div class="leaderboard-row">
+            <span>2. Natoy</span>
+            <span>12 ⭐</span>
+        </div>
+        <div class="leaderboard-row">
+            <span>3. Renz67</span>
+            <span>8 ⭐</span>
+        </div>
+    </div>
+    <button id="leaderboardBack">BACK</button>
+</div>
+
+<div id="skins" class="screen hidden">
+    <h1 class="title-branding" style="font-size:32px;">SKINS</h1>
+    <div class="skins-container-scroll">
+        <div class="skins-list">
+            <div class="cube-display unlock" id="cubeDisplay1" data-item="cube-1"><h3>Cube 1</h3><p style="font-size:10px;">Classic Custom</p></div>
+            <div class="cube-display unlock" id="cubeDisplay2" data-item="cube-2"><h3>Cube 2</h3><p style="font-size:10px;">Neon Beast</p></div>
+            <div class="cube-display lock" id="cubeDisplay3" data-item="cube-3"><h3>Cube 3</h3><p style="font-size:10px;">Beat Level 1 (Cube)</p></div>
+            <div class="cube-display lock" id="cubeDisplay4" data-item="cube-4"><h3>Cube 4</h3><p style="font-size:10px;">Beat Level 2 (Jump Fly)</p></div>
+            <div class="cube-display lock" id="cubeDisplay5" data-item="cube-5"><h3>Cube 5</h3><p style="font-size:10px;">Beat Level 3 (Yellow Bleeze)</p></div>
+            <div class="cube-display lock" id="cubeDisplay6" data-item="cube-6"><h3>Cube 6</h3><p style="font-size:10px;">Beat Level 4 (ORBZ 1)</p></div>
+            <div class="cube-display lock" id="cubeDisplay7" data-item="cube-7"><h3>Cube 7</h3><p style="font-size:10px;">Beat Level 5 (Up Down)</p></div>
+            <div class="cube-display lock" id="cubeDisplay8" data-item="cube-8"><h3>Cube 8</h3><p style="font-size:10px;">Beat 1 Online Levels</p></div>
+            <div class="cube-display lock" id="shipDisplay1" data-item="ship-1" style="border-color:#00ffff;"><h3>Ship 1</h3><p style="font-size:10px;">Post An Online Level</p></div>
+        </div>
+    </div>
+    <button id="skinBack">BACK</button>
+</div>
+
+<div id="levels" class="screen hidden">
+    <h1 class="title-branding">LEVELS</h1>
+    <div class="selector">
+        <button class="arrow" id="leftBtn">◀</button>
+        <div class="levelBox">
+            <h2 id="lvlName">Cube</h2>
+            <div class="difficulty-container">
+                <div class="diff-icon" id="lvlIcon">🔵</div>
+                <div class="diff-text" id="lvlDiff">EASY</div>
+            </div>
+            <div class="id-tag" id="lvlStars" style="font-size:14px; color:#ffeb3b; margin-bottom:2px;">Reward: 1 ⭐</div>
+            <div class="id-tag" id="lvlId">ID: 1</div>
+            <div class="author-tag" id="lvlAuthor">Uploaded by: Official</div>
+            
+            <div class="social-bar" id="lvlSocialBar">
+                <span id="lvlLikes">👍 0</span>
+                <span id="lvlDislikes">👎 0</span>
+                <span id="lvlRateText">Rate: N/A</span>
+            </div>
+
+            <button id="modRateTriggerBtn" style="background:#e53935; border-color:#b71c1c; font-size:12px; padding:4px; width:130px; box-shadow:none; margin:4px 0;" class="hidden">⭐ MOD RATE</button>
+
+            <div class="comments-box" id="lvlComments"></div>
+            <div class="comment-input-row" id="lvlCommentInputRow">
+                <input type="text" id="lvlCommentIn" class="comment-in" placeholder="Write a comment...">
+                <button id="lvlCommentBtn" class="comment-btn">SEND</button>
+            </div>
+
+            <button id="playLevel" style="width:100%; margin:6px 0 0 0;">PLAY</button>
+        </div>
+        <button class="arrow" id="rightBtn">▶</button>
+    </div>
+    <button id="searchMenuBtn" style="background:#0288d1; border-color:#01579b;">SEARCH CLOUD</button>
+    <button id="levelBack">BACK</button>
+</div>
+
+<div id="searchScreen" class="screen hidden">
+    <h1 class="title-branding">SEARCH LEVEL</h1>
+    <div class="search-box">
+        <input type="number" id="searchInput" class="search-input" placeholder="Enter Cloud ID (100+)">
+    </div>
+    <button id="searchConfirmBtn">SEARCH</button>
+    <button id="searchBack">BACK</button>
+</div>
+
+<div id="creatorScreen" class="screen hidden">
+    <h1 class="title-branding" style="font-size:32px;">CREATOR v1.0</h1>
+    <div class="creator-container">
+        <div class="creator-inputs">
+            <input type="text" id="customLevelName" class="creator-input" placeholder="Level Name" value="My Level">
+            <div style="flex:1; padding:4px; background:#051a36; border-radius:6px; font-size:12px; font-weight:bold; display:flex; justify-content:center; align-items:center; border:2px solid #ffd800;">Needs Mod Rate</div>
+        </div>
+        
+        <div class="grid-preview" id="editorGrid"></div>
+        
+        <div class="tab-headers">
+            <button class="tab-link active-tab" id="headerBuildTab">BUILD TAB</button>
+            <button class="tab-link" id="headerEditTab">EDIT TAB</button>
+        </div>
+
+        <div class="tab-content active-view" id="viewBuildTab">
+            <div class="editor-tools">
+                <button class="tool-btn active" id="toolBlock">BLOCK (⏹)</button>
+                <button class="tool-btn" id="toolSpike">SPIKE (▲)</button>
+                <button class="tool-btn" id="toolShipPortal">S-PORTAL (🌀)</button>
+                <button class="tool-btn" id="toolCubePortal">C-PORTAL (🌀)</button>
+                <button class="tool-btn" id="toolYellowPad">Y-PAD (🟡)</button>
+                <button class="tool-btn" id="toolYellowOrb" style="background:#fff59d;">Y-ORB (🟡)</button>
+                <button class="tool-btn" id="toolGravPortal" style="background:#b39ddb;">G-PORTAL (⏳)</button>
+                <button class="tool-btn" id="toolClear" style="background:#ef9a9a;">ERASE (❌)</button>
+            </div>
+        </div>
+
+        <div class="tab-content" id="viewEditTab">
+            <div class="editor-tools">
+                <button class="tool-btn" id="editRotate90" style="background:#ffe082;">ROTATE 90°</button>
+                <button class="tool-btn" id="editMove1" style="background:#a5d6a7;">MOVE 1 BLK</button>
+                <button class="tool-btn" id="editMove5" style="background:#a5d6a7;">MOVE 5 BLK</button>
+                <button class="tool-btn" id="editMove10" style="background:#a5d6a7;">MOVE 10 BLK</button>
+                <button class="tool-btn" id="editMoveHalf" style="background:#c8e6c9;">MOVE 0.5</button>
+                <button class="tool-btn" id="editMovePoint1" style="background:#c8e6c9;">MOVE 0.1</button>
+                <button class="tool-btn" id="editScaleDown" style="background:#b3e5fc;">SCALE 0.5x</button>
+                <button class="tool-btn" id="editScaleUp" style="background:#b3e5fc;">SCALE 1.5x</button>
+            </div>
+            <p style="font-size:10px; color:#ffd800; margin-top:4px;" id="selectedObjStatus">No active tiles selected.</p>
+        </div>
+    </div>
+    
+    <p style="font-size:11px; margin:2px 0; color:orange;" id="verifyStatus">Status: Needs Verification</p>
+    <button id="verifyPlayBtn" style="background:#43a047; border-color:#2e7d32; width:250px; padding:8px;">VERIFY LEVEL</button>
+    <button id="postLevelBtn" style="background:#e65100; border-color:#b71c1c; width:250px; padding:8px;" class="hidden">POST CLOUD LEVEL</button>
+    <button id="creatorBack">BACK</button>
+</div>
+
+<div id="game" class="screen hidden">
+    <div class="game-container">
+        <button id="pauseBtn">⏸</button>
+        <canvas id="gameCanvas"></canvas>
+
+        <div id="pauseMenu" class="hidden">
+            <div class="settings-box">
+                <h4 style="color:#ffd800; margin-bottom:8px;">SETTINGS PANEL</h4>
+                <div class="setting-item"><span>Show Hitboxes</span><label class="switch"><input type="checkbox" id="hitboxToggle"><span class="slider"></span></label></div>
+                <div class="setting-item"><span>Show Percentage</span><label class="switch"><input type="checkbox" id="percentToggle" checked><span class="slider"></span></label></div>
+                <div class="setting-item"><span>Show Progress Bar</span><label class="switch"><input type="checkbox" id="barToggle" checked><span class="slider"></span></label></div>
+                <button id="resumeBtn" style="width:100%; margin-top:8px; font-size:16px;">RESUME</button>
+            </div>
+        </div>
+
+        <div id="endScreen" class="hidden">
+            <div class="settings-box">
+                <h3 id="endTitle">LEVEL COMPLETED!</h3>
+                <div class="stat-line">Attempts: <span id="resAttempts">0</span></div>
+                <div class="stat-line">Jumps: <span id="resJumps">0</span></div>
+                <button id="menuBtn" style="width:100%; margin-top:10px; font-size:16px;">CONTINUE</button>
+            </div>
+        </div>
+    </div>
+    <div class="game-controls">
+        <button id="jumpBtn" class="game-btn">HOLD/JUMP</button>
+        <button id="exit" class="game-btn" style="background:#d32f2f; border-color:#9a0007;">EXIT</button>
+    </div>
+    <audio id="music" loop><source src="stereo.mp3" type="audio/mpeg"></audio>
+</div>
+
+<script>
+// INIT PUBNUB para sa Real Network Cloud Sync (KDevs Dev Keys)
+const pubnub = new PubNub({
+    publishKey: 'pub-c-493b8e72-132d-48ef-8bfa-ea3fae9919b1',
+    subscribeKey: 'sub-c-572236a2-6ba0-4be6-a199-0df48da9cc55',
+    userId: "KDevs_Device_" + Math.floor(Math.random()*9999)
+});
+
+// Makinig sa Global Cloud Network Server
+pubnub.subscribe({ channels: ['keometry_dash_global_cloud'] });
+pubnub.addListener({
+    message: function(event) {
+        let msg = event.message;
+        if(msg && msg.action === "post_level" && msg.levelData) {
+            localStorage.setItem("KD_LEVEL_" + msg.levelData.id, JSON.stringify(msg.levelData));
+            updateNextIdCounter();
+        }
+    }
+});
+
+const boot = document.getElementById("boot"), menu = document.getElementById("menu"), skins = document.getElementById("skins");
+const levels = document.getElementById("levels"), searchScreen = document.getElementById("searchScreen"), creatorScreen = document.getElementById("creatorScreen"), game = document.getElementById("game");
+const playBtn = document.getElementById("playBtn"), skinBtn = document.getElementById("skinBtn"), creatorMenuBtn = document.getElementById("creatorMenuBtn"), skinBack = document.getElementById("skinBack"), levelBack = document.getElementById("levelBack");
+const searchMenuBtn = document.getElementById("searchMenuBtn"), searchBack = document.getElementById("searchBack"), creatorBack = document.getElementById("creatorBack");
+const playLevel = document.getElementById("playLevel"), leftBtn = document.getElementById("leftBtn"), rightBtn = document.getElementById("rightBtn");
+const leaderboardMenuBtn = document.getElementById("leaderboardMenuBtn"), leaderboardScreen = document.getElementById("leaderboardScreen"), leaderboardBack = document.getElementById("leaderboardBack");
+const starCounter = document.getElementById("starCounter"), playerStarRank = document.getElementById("playerStarRank");
+
+const accountMenuBtn = document.getElementById("accountMenuBtn"), accountScreen = document.getElementById("accountScreen"), accountBack = document.getElementById("accountBack");
+const usernameIn = document.getElementById("usernameIn"), passwordIn = document.getElementById("passwordIn"), loginSubmitBtn = document.getElementById("loginSubmitBtn");
+const loginBoxContainer = document.getElementById("loginBoxContainer"), logoutBoxContainer = document.getElementById("logoutBoxContainer"), loggedInMsg = document.getElementById("loggedInMsg"), logoutSubmitBtn = document.getElementById("logoutSubmitBtn");
+const userStatusBar = document.getElementById("userStatusBar");
+
+const userSearchInput = document.getElementById("userSearchInput"), userSearchSubmitBtn = document.getElementById("userSearchSubmitBtn");
+
+const profileModal = document.getElementById("profileModal"), profileModalTitle = document.getElementById("profileModalTitle"), profId = document.getElementById("profId"), profName = document.getElementById("profName"), profRole = document.getElementById("profRole"), modSelectionContainer = document.getElementById("modSelectionContainer");
+const modRateModal = document.getElementById("modRateModal"), demonSubMenu = document.getElementById("demonSubMenu"), modRateTriggerBtn = document.getElementById("modRateTriggerBtn");
+
+const editorGrid = document.getElementById("editorGrid");
+const customLevelName = document.getElementById("customLevelName");
+const verifyPlayBtn = document.getElementById("verifyPlayBtn"), postLevelBtn = document.getElementById("postLevelBtn"), verifyStatus = document.getElementById("verifyStatus");
+
+const headerBuildTab = document.getElementById("headerBuildTab"), headerEditTab = document.getElementById("headerEditTab");
+const viewBuildTab = document.getElementById("viewBuildTab"), viewEditTab = document.getElementById("viewEditTab");
+const selectedObjStatus = document.getElementById("selectedObjStatus");
+
+const toolsArray = {
+    'block': document.getElementById("toolBlock"), 'spike': document.getElementById("toolSpike"),
+    'portalShip': document.getElementById("toolShipPortal"), 'portalCube': document.getElementById("toolCubePortal"),
+    'yellowPad': document.getElementById("toolYellowPad"), 'yellowOrb': document.getElementById("toolYellowOrb"),
+    'gravPortal': document.getElementById("toolGravPortal"), 'clear': document.getElementById("toolClear")
+};
+
+const lvlName = document.getElementById("lvlName"), lvlIcon = document.getElementById("lvlIcon"), lvlDiff = document.getElementById("lvlDiff"), lvlId = document.getElementById("lvlId"), lvlStars = document.getElementById("lvlStars"), lvlAuthor = document.getElementById("lvlAuthor");
+const lvlLikes = document.getElementById("lvlLikes"), lvlDislikes = document.getElementById("lvlDislikes"), lvlRateText = document.getElementById("lvlRateText");
+const lvlComments = document.getElementById("lvlComments"), lvlCommentIn = document.getElementById("lvlCommentIn"), lvlCommentBtn = document.getElementById("lvlCommentBtn"), lvlCommentInputRow = document.getElementById("lvlCommentInputRow");
+
+const searchConfirmBtn = document.getElementById("searchConfirmBtn"), searchInput = document.getElementById("searchInput");
+const pauseBtn = document.getElementById("pauseBtn"), pauseMenu = document.getElementById("pauseMenu"), resumeBtn = document.getElementById("resumeBtn"), endScreen = document.getElementById("endScreen"), menuBtn = document.getElementById("menuBtn");
+const hitboxToggle = document.getElementById("hitboxToggle"), percentToggle = document.getElementById("percentToggle"), barToggle = document.getElementById("barToggle");
+const resAttempts = document.getElementById("resAttempts"), resJumps = document.getElementById("resJumps"), endTitle = document.getElementById("endTitle");
+const jumpBtn = document.getElementById("jumpBtn"), music = document.getElementById("music"), canvas = document.getElementById("gameCanvas"), ctx = canvas.getContext("2d");
+
+let animationFrameId, gameRunning = false, isPaused = false, activeMode = "cube";
+let player = { x: 70, y: 0, size: 26, dy: 0, gravity: 0.55, jumpForce: -10, padForce: -14, orbForce: -11, isGrounded: false, rotation: 0 };
+let obstacles = [], gameSpeed = 4.8, progress = 0, finishLineProgress = 22000, currentGravityDir = 1; 
+let totalAttempts = 0, totalJumps = 0, isKeyHolding = false;
+
+let currentLevelIndex = 0; 
+let currentPlayMode = "official"; 
+let activeCustomLevelLoaded = null;
+let activeEditorMode = "build"; 
+let activeTool = "block";
+let selectedEditTile = null; 
+
+let currentUserAccount = localStorage.getItem("KD_SESSION_USER") || null;
+let currentUserIsMod = localStorage.getItem("KD_SESSION_ISMOD") === "true";
+let activeModBadge = localStorage.getItem("KD_SESSION_BADGE") || "🔴";
+let activeModTierName = localStorage.getItem("KD_SESSION_TIER") || "ELDER MOD";
+let currentUserUID = localStorage.getItem("KD_SESSION_UID") || null;
+
+const GRID_ROWS = 7;
+const GRID_COLS = 45;
+let createdLevelLayout = Array.from({ length: GRID_ROWS }, () => 
+    Array.from({ length: GRID_COLS }, () => ({ type: 'none', rotation: 0, scale: 1.0, offsetX: 0, offsetY: 0 }))
+);
+
+let activeCube = localStorage.getItem("activeItem") || "cube-1";
+let totalStars = parseInt(localStorage.getItem("totalStars_v12")) || 0;
+let config = { showHitboxes: false, showPercent: true, showBar: true };
+
+// OFFICIAL LEVELS Layout Mapping Stack
+const builtInLevels = [
+    { id: 1, name: "Cube", diff: "EASY", icon: "🔵", stars: 1, file: "stereo.mp3", author: "Official", likes: 165, dislikes: 4, rate: "Easy (1)", comments: ["Classic starter map!", "Love this style!"] },
+    { id: 2, name: "Jump Fly", diff: "EASY", icon: "🔵", stars: 2, file: "backontrack.mp3", author: "Official", likes: 110, dislikes: 3, rate: "Easy (1)", comments: ["The ship portal is awesome!"] },
+    { id: 3, name: "Yellow Bleeze", diff: "NORMAL", icon: "🟢", stars: 3, file: "polargeist.mp3", author: "Official", likes: 245, dislikes: 14, rate: "Normal (2)", comments: ["Tricky layout parameters.", "Clean rhythm sync."] },
+    { id: 4, name: "ORBZ 1", diff: "NORMAL", icon: "🟢", stars: 4, file: "dryout.mp3", author: "Official", likes: 312, dislikes: 10, rate: "Normal (2)", comments: ["Wow, orbs are flawless!", "Awesome timing required"] },
+    { id: 5, name: "Up Down", diff: "NORMAL", icon: "🟢", stars: 5, file: "baseafterbase.mp3", author: "Official", likes: 420, dislikes: 18, rate: "Normal (2)", comments: ["Gravity shifting is insane!!", "Super hard but fun"] },
+    { id: 6, name: "GOING TO TRIP", diff: "HARD", icon: "🟡", stars: 6, file: "cantletgo.mp3", author: "Official", likes: 512, dislikes: 21, rate: "Hard (3)", comments: ["Blocks, Spikes, Portals, Pads, and Orbs packed!", "Incredible level!"] },
+    { id: 7, name: "GRAVFLY", diff: "HARDER", icon: "🟠", stars: 7, file: "jumper.mp3", author: "Official", likes: 642, dislikes: 30, rate: "Harder (4)", comments: ["Extreme Gravity Ship Control!", "Super clean mechanics"] }
+];
+
+setTimeout(() => { 
+    boot.classList.add("hidden"); 
+    menu.classList.remove("hidden"); 
+    refreshAccountSessionUI();
+    updateStarsDisplay();
+    setupEditorGrid();
+    attachToolTriggers();
+    attachEditTabTriggers();
+    updateNextIdCounter();
+}, 1300);
+
+// Sunod-sunod na Custom Level Id Generator System
+function updateNextIdCounter() {
+    let nextId = 100;
+    while(localStorage.getItem("KD_LEVEL_" + nextId) !== null) {
+        nextId++;
+    }
+    localStorage.setItem("KD_NEXT_LEVEL_ID", nextId);
+}
+
+// PROFILE POPUP MODULE 
+window.openProfileModal = () => {
+    profileModalTitle.innerText = "YOUR PROFILE INFO";
+    if(currentUserAccount) {
+        profId.innerText = "User ID: " + currentUserUID;
+        profName.innerText = "Username: " + currentUserAccount;
+        if(currentUserIsMod) {
+            profRole.innerText = `Role: ${activeModBadge} ${activeModTierName}`;
+            if(currentUserAccount.toLowerCase() === "kdevs") {
+                modSelectionContainer.classList.remove("hidden");
+            } else {
+                modSelectionContainer.classList.add("hidden");
+            }
+        } else {
+            profRole.innerText = "Role: Standard Player";
+            modSelectionContainer.classList.add("hidden");
+        }
+    } else {
+        profId.innerText = "User ID: N/A";
+        profName.innerText = "Username: Guest Account";
+        profRole.innerText = "Role: Play-Only Visitor";
+        modSelectionContainer.classList.add("hidden");
+    }
+    profileModal.classList.remove("hidden");
+};
+
+window.closeProfileModal = () => { profileModal.classList.add("hidden"); };
+
+// SELECT MOD ENGINE FOR KDEVS
+window.changeModRank = (tier) => {
+    if(tier === 'ELDER') { activeModBadge = "🔴"; activeModTierName = "ELDER MOD"; }
+    else if(tier === 'SECONDARY') { activeModBadge = "🔵"; activeModTierName = "SECONDARY MOD"; }
+    else if(tier === 'STARTER') { activeModBadge = "🟡"; activeModTierName = "STARTER MOD"; }
+    
+    localStorage.setItem("KD_SESSION_BADGE", activeModBadge);
+    localStorage.setItem("KD_SESSION_TIER", activeModTierName);
+    
+    // I-save din sa User Profile list para sa Search Engine
+    if(currentUserUID) {
+        let cachedUserData = JSON.parse(localStorage.getItem("KD_USER_PROFILE_" + currentUserUID) || "{}");
+        cachedUserData.badge = activeModBadge;
+        cachedUserData.tier = activeModTierName;
+        localStorage.setItem("KD_USER_PROFILE_" + currentUserUID, JSON.stringify(cachedUserData));
+    }
+    
+    refreshAccountSessionUI();
+    closeProfileModal();
+    alert("Profile Role Adjusted to: " + activeModBadge + " " + activeModTierName);
+};
+
+function refreshAccountSessionUI() {
+    if(currentUserAccount) {
+        if(currentUserIsMod) {
+            userStatusBar.innerText = `Status: ${activeModBadge} ${currentUserAccount} (${activeModTierName})`;
+            userStatusBar.style.color = (activeModBadge==="🔴"?"#ff3d00":(activeModBadge==="🔵"?"#2979ff":"#ffea00"));
+        } else {
+            userStatusBar.innerText = "Status: Player: " + currentUserAccount;
+            userStatusBar.style.color = "#ffd800";
+        }
+        loginBoxContainer.classList.add("hidden");
+        logoutBoxContainer.classList.remove("hidden");
+        loggedInMsg.innerText = `Logged In: ${currentUserAccount} (ID: ${currentUserUID})`;
+    } else {
+        userStatusBar.innerText = "Status: Guest (Click to view Profile)";
+        userStatusBar.style.color = "#fff";
+        loginBoxContainer.classList.remove("hidden");
+        logoutBoxContainer.classList.add("hidden");
+    }
+}
+
+accountMenuBtn.onclick = () => { menu.classList.add("hidden"); accountScreen.classList.remove("hidden"); };
+accountBack.onclick = () => { accountScreen.classList.add("hidden"); menu.classList.remove("hidden"); };
+
+// SIGN IN & USER GENERATOR ENGINE WITH FIX USER ID PARAMETERS
+loginSubmitBtn.onclick = () => {
+    let u = usernameIn.value.trim();
+    let p = passwordIn.value.trim();
+    if(!u || !p) { alert("Pakisulat ang User at Password!"); return; }
+
+    if(u.toLowerCase() === "kdevs" && p === "KDevs26") {
+        currentUserAccount = "KDevs";
+        currentUserIsMod = true;
+        activeModBadge = "🔴";
+        activeModTierName = "ELDER MOD";
+        currentUserUID = "1"; // KDevs is uniquely locked to User ID 1
+    } else {
+        currentUserAccount = u;
+        currentUserIsMod = false;
+        
+        // Mag-generate ng continuous bagong ID para sa ibang player kung wala pa silang na-save
+        let savedUID = localStorage.getItem("KD_LOCAL_UID_FOR_" + u.toLowerCase());
+        if(!savedUID) {
+            let nextUID = parseInt(localStorage.getItem("KD_GLOBAL_NEXT_UID")) || 2;
+            savedUID = nextUID.toString();
+            localStorage.setItem("KD_LOCAL_UID_FOR_" + u.toLowerCase(), savedUID);
+            localStorage.setItem("KD_GLOBAL_NEXT_UID", nextUID + 1);
+        }
+        currentUserUID = savedUID;
+    }
+    
+    // I-save ang Profile parameters sa profile storage engine para ma-search ng iba
+    let userProfileData = {
+        uid: currentUserUID,
+        name: currentUserAccount,
+        isMod: currentUserIsMod,
+        badge: currentUserIsMod ? activeModBadge : "",
+        tier: currentUserIsMod ? activeModTierName : "Standard Player"
+    };
+    localStorage.setItem("KD_USER_PROFILE_" + currentUserUID, JSON.stringify(userProfileData));
+    
+    localStorage.setItem("KD_SESSION_USER", currentUserAccount);
+    localStorage.setItem("KD_SESSION_ISMOD", currentUserIsMod ? "true" : "false");
+    localStorage.setItem("KD_SESSION_BADGE", activeModBadge);
+    localStorage.setItem("KD_SESSION_TIER", activeModTierName);
+    localStorage.setItem("KD_SESSION_UID", currentUserUID);
+    
+    usernameIn.value = ""; passwordIn.value = "";
+    refreshAccountSessionUI();
+    alert(`Sign In Successful!\nWelcome ${currentUserAccount}\nYour USER ID: ${currentUserUID}`);
+};
+
+logoutSubmitBtn.onclick = () => {
+    currentUserAccount = null; currentUserIsMod = false; currentUserUID = null;
+    localStorage.removeItem("KD_SESSION_USER"); localStorage.removeItem("KD_SESSION_ISMOD"); localStorage.removeItem("KD_SESSION_UID");
+    refreshAccountSessionUI();
+    alert("Logged Out Successfully.");
+};
+
+// USER SEARCH ENGINE PROTOCOL FUNCTIONALITY
+userSearchSubmitBtn.onclick = () => {
+    let targetID = userSearchInput.value.trim();
+    if(!targetID) { alert("Maglagay ng User ID para makapag-search!"); return; }
+    
+    // Hardcoded check para kay KDevs kung sakaling hindi pa siya nakakapag-login sa device na ito
+    if(targetID === "1") {
+        modSelectionContainer.classList.add("hidden"); // Itago ang mod controls kapag nagse-search lang
+        profileModalTitle.innerText = "FOUND USER PROFILE";
+        profId.innerText = "User ID: 1";
+        profName.innerText = "Username: KDevs";
+        profRole.innerText = "Role: 🔴 ELDER MOD";
+        profileModal.classList.remove("hidden");
+        userSearchInput.value = "";
+        return;
+    }
+    
+    let rawUserData = localStorage.getItem("KD_USER_PROFILE_" + targetID);
+    if(!rawUserData) {
+        alert("Hindi nahanap ang User ID na iyan sa real network sync cache!");
+        return;
+    }
+    
+    let parsedUserData = JSON.parse(rawUserData);
+    modSelectionContainer.classList.add("hidden"); // Itago ang mod selectors dahil search mode lang ito
+    
+    profileModalTitle.innerText = "FOUND USER PROFILE";
+    profId.innerText = "User ID: " + parsedUserData.uid;
+    profName.innerText = "Username: " + parsedUserData.name;
+    if(parsedUserData.isMod) {
+        profRole.innerText = `Role: ${parsedUserData.badge} ${parsedUserData.tier}`;
+    } else {
+        profRole.innerText = "Role: Standard Player";
+    }
+    
+    profileModal.classList.remove("hidden");
+    userSearchInput.value = "";
+};
+
+function updateStarsDisplay() {
+    starCounter.innerText = totalStars;
+    playerStarRank.innerText = totalStars + " ⭐";
+    verifySkinsDatabaseAvailability();
+}
+
+function verifySkinsDatabaseAvailability() {
+    for(let i=1; i<=builtInLevels.length; i++) {
+        if(localStorage.getItem("Lvl_"+i+"_Done") === "true") {
+            let el = document.getElementById("cubeDisplay" + (i+2));
+            if(el) el.className = "cube-display unlock";
+        }
+    }
+    if(localStorage.getItem("Online_Lvl_Done") === "true") document.getElementById("cubeDisplay8").className = "cube-display unlock";
+    if(localStorage.getItem("Posted_Lvl_Done") === "true") document.getElementById("shipDisplay1").className = "cube-display unlock";
+    
+    document.querySelectorAll(".cube-display").forEach(d => {
+        d.classList.remove("selected");
+        if(d.getAttribute("data-item") === activeCube) d.classList.add("selected");
+    });
+}
+
+playBtn.onclick = () => { currentPlayMode = "official"; menu.classList.add("hidden"); levels.classList.remove("hidden"); updateLevelSelectionView(); };
+skinBtn.onclick = () => { menu.classList.add("hidden"); skins.classList.remove("hidden"); verifySkinsDatabaseAvailability(); };
+skinBack.onclick = () => { skins.classList.add("hidden"); menu.classList.remove("hidden"); };
+levelBack.onclick = () => { levels.classList.add("hidden"); menu.classList.remove("hidden"); };
+
+creatorMenuBtn.onclick = () => { menu.classList.add("hidden"); creatorScreen.classList.remove("hidden"); resetVerificationState(); };
+creatorBack.onclick = () => { creatorScreen.classList.add("hidden"); menu.className = "screen"; };
+searchMenuBtn.onclick = () => { levels.classList.add("hidden"); searchScreen.classList.remove("hidden"); searchInput.value=""; };
+searchBack.onclick = () => { searchScreen.classList.add("hidden"); levels.classList.remove("hidden"); };
+leaderboardMenuBtn.onclick = () => { menu.classList.add("hidden"); leaderboardScreen.classList.remove("hidden"); updateStarsDisplay(); };
+leaderboardBack.onclick = () => { leaderboardScreen.classList.add("hidden"); menu.classList.remove("hidden"); };
+
+leftBtn.onclick = () => { if(currentLevelIndex > 0 && currentPlayMode === "official") { currentLevelIndex--; updateLevelSelectionView(); } };
+rightBtn.onclick = () => { if(currentPlayMode === "official" && currentLevelIndex < builtInLevels.length - 1) { currentLevelIndex++; updateLevelSelectionView(); } };
+
+document.querySelectorAll(".cube-display").forEach(box => {
+    box.onclick = () => {
+        if(box.classList.contains("lock")) { alert("Clear official reward targets to use this skin block."); return; }
+        activeCube = box.getAttribute("data-item");
+        localStorage.setItem("activeItem", activeCube);
+        verifySkinsDatabaseAvailability();
+    };
+});
+
+function updateLevelSelectionView() {
+    modRateTriggerBtn.classList.add("hidden");
+    if(currentPlayMode === "official") {
+        let cur = builtInLevels[currentLevelIndex];
+        lvlName.innerText = cur.name; lvlIcon.innerText = cur.icon; lvlDiff.innerText = cur.diff; 
+        lvlStars.innerText = "Reward: " + cur.stars + " ⭐"; lvlId.innerText = "ID: " + cur.id;
+        lvlAuthor.innerText = "Uploaded by: " + cur.author; lvlRateText.innerText = "Rate: " + cur.rate;
+        lvlCommentInputRow.classList.add("hidden");
+        renderSocialAndComments(cur.likes, cur.dislikes, cur.comments);
+    } else if(currentPlayMode === "custom" && activeCustomLevelLoaded) {
+        let cur = activeCustomLevelLoaded;
+        lvlName.innerText = cur.name; lvlIcon.innerText = cur.icon || "🔥"; lvlDiff.innerText = cur.diff || "UNRATED";
+        lvlStars.innerText = "Reward: 0 ⭐"; lvlId.innerText = "ID: " + cur.id;
+        lvlAuthor.innerText = "Uploaded by: " + (cur.author || "Anonymous");
+        lvlRateText.innerText = "Rate: " + (cur.rate || "Needs Mod Decision");
+        lvlCommentInputRow.classList.remove("hidden");
+        if(currentUserIsMod) modRateTriggerBtn.classList.remove("hidden");
+        renderSocialAndComments(cur.likes, cur.dislikes, cur.comments);
+    }
+}
+
+modRateTriggerBtn.onclick = () => { demonSubMenu.classList.add("hidden"); modRateModal.classList.remove("hidden"); };
+function closeModModal() { modRateModal.classList.add("hidden"); }
+function toggleDemonSubMenu() { demonSubMenu.classList.toggle("hidden"); }
+
+function applyModRate(tierName, iconSymbol) {
+    if(currentPlayMode === "custom" && activeCustomLevelLoaded) {
+        activeCustomLevelLoaded.diff = tierName;
+        activeCustomLevelLoaded.icon = iconSymbol;
+        activeCustomLevelLoaded.rate = tierName;
+        
+        localStorage.setItem("KD_LEVEL_" + activeCustomLevelLoaded.id, JSON.stringify(activeCustomLevelLoaded));
+        
+        pubnub.publish({
+            channel: 'keometry_dash_global_cloud',
+            message: { action: "post_level", levelData: activeCustomLevelLoaded }
+        });
+        
+        closeModModal(); updateLevelSelectionView();
+        alert("Level Rated Successfully!");
+    }
+}
+
+function renderSocialAndComments(likes, dislikes, commentsList) {
+    lvlLikes.innerHTML = `<button class="like-btn" onclick="triggerLike()">👍 ${likes}</button>`;
+    lvlDislikes.innerHTML = `<button class="dislike-btn" onclick="triggerDislike()">👎 ${dislikes}</button>`;
+    lvlComments.innerHTML = "";
+    if(!commentsList || commentsList.length === 0) {
+        lvlComments.innerHTML = "<div style='color:#ccc; text-align:center; padding-top:12px;'>No comments left here.</div>";
+    } else {
+        commentsList.forEach(c => {
+            let div = document.createElement("div"); div.className = "comment-line"; div.innerText = c;
+            lvlComments.appendChild(div);
+        });
+    }
+}
+
+window.triggerLike = () => {
+    if(currentPlayMode === "official") { builtInLevels[currentLevelIndex].likes++; updateLevelSelectionView(); }
+    else if(currentPlayMode === "custom" && activeCustomLevelLoaded) {
+        activeCustomLevelLoaded.likes++;
+        localStorage.setItem("KD_LEVEL_" + activeCustomLevelLoaded.id, JSON.stringify(activeCustomLevelLoaded));
+        updateLevelSelectionView();
+    }
+};
+
+window.triggerDislike = () => {
+    if(currentPlayMode === "official") { builtInLevels[currentLevelIndex].dislikes++; updateLevelSelectionView(); }
+    else if(currentPlayMode === "custom" && activeCustomLevelLoaded) {
+        activeCustomLevelLoaded.dislikes++;
+        localStorage.setItem("KD_LEVEL_" + activeCustomLevelLoaded.id, JSON.stringify(activeCustomLevelLoaded));
+        updateLevelSelectionView();
+    }
+};
+
+lvlCommentBtn.onclick = () => {
+    let msg = lvlCommentIn.value.trim(); if(!msg) return;
+    if(currentPlayMode === "custom" && activeCustomLevelLoaded) {
+        let prefix = currentUserAccount ? currentUserAccount : "Guest";
+        activeCustomLevelLoaded.comments.push(prefix + ": " + msg);
+        localStorage.setItem("KD_LEVEL_" + activeCustomLevelLoaded.id, JSON.stringify(activeCustomLevelLoaded));
+        lvlCommentIn.value = ""; updateLevelSelectionView();
+    }
+};
+
+headerBuildTab.onclick = () => {
+    activeEditorMode = "build";
+    headerBuildTab.classList.add("active-tab"); headerEditTab.classList.remove("active-tab");
+    viewBuildTab.classList.add("active-view"); viewEditTab.classList.remove("active-view");
+};
+headerEditTab.onclick = () => {
+    activeEditorMode = "edit";
+    headerEditTab.classList.add("active-tab"); headerBuildTab.classList.remove("active-tab");
+    viewEditTab.classList.add("active-view"); viewBuildTab.classList.remove("active-view");
+    refreshEditTabStatus();
+};
+
+function refreshEditTabStatus() {
+    if(selectedEditTile) {
+        let cell = createdLevelLayout[selectedEditTile.r][selectedEditTile.c];
+        selectedObjStatus.innerText = `Tile [R ${selectedEditTile.r+1}, C ${selectedEditTile.c+1}]: Type=${cell.type.toUpperCase()}, Scale=${cell.scale}x`;
+    } else {
+        selectedObjStatus.innerText = "Tap a placed item in grid to edit properties.";
+    }
+}
+
+function setupEditorGrid() {
+    editorGrid.innerHTML = "";
+    for(let r = 0; r < GRID_ROWS; r++) {
+        for(let c = 0; c < GRID_COLS; c++) {
+            let itemNode = document.createElement("div");
+            itemNode.className = "build-item";
+            itemNode.style.gridRow = r + 1; itemNode.style.gridColumn = c + 1;
+            updateTileUIRenderer(itemNode, createdLevelLayout[r][c]);
+
+            itemNode.onclick = () => {
+                if(activeEditorMode === "build") {
+                    let targetData = createdLevelLayout[r][c];
+                    targetData.type = activeTool;
+                    targetData.rotation = 0; targetData.scale = 1.0; targetData.offsetX = 0; targetData.offsetY = 0;
+                    updateTileUIRenderer(itemNode, targetData);
+                    resetVerificationState();
+                } else {
+                    selectedEditTile = { r: r, c: c };
+                    document.querySelectorAll(".build-item").forEach(n => n.classList.remove("selected-tile"));
+                    itemNode.classList.add("selected-tile");
+                    refreshEditTabStatus();
+                }
+            };
+            editorGrid.appendChild(itemNode);
+        }
+    }
+}
+
+function updateTileUIRenderer(domNode, dataObj) {
+    domNode.style.transform = `rotate(${dataObj.rotation}deg) scale(${dataObj.scale})`;
+    if(dataObj.type === 'block') { domNode.innerText = "⏹"; domNode.style.color = "#00e5ff"; }
+    else if(dataObj.type === 'spike') { domNode.innerText = "▲"; domNode.style.color = "#ff3d00"; }
+    else if(dataObj.type === 'portalShip') { domNode.innerText = "🌀"; domNode.style.color = "#e65100"; }
+    else if(dataObj.type === 'portalCube') { domNode.innerText = "🌀"; domNode.style.color = "#00c853"; }
+    else if(dataObj.type === 'yellowPad') { domNode.innerText = "🟡"; domNode.style.color = "#ffeb3b"; }
+    else if(dataObj.type === 'yellowOrb') { domNode.innerText = "🟡"; domNode.style.color = "#fff59d"; domNode.style.fontWeight = "900"; }
+    else if(dataObj.type === 'gravPortal') { domNode.innerText = "⏳"; domNode.style.color = "#b39ddb"; }
+    else { domNode.innerText = "•"; domNode.style.color = "rgba(255,255,255,0.2)"; }
+}
+
+function attachToolTriggers() {
+    Object.keys(toolsArray).forEach(key => {
+        toolsArray[key].onclick = () => {
+            activeTool = key;
+            Object.values(toolsArray).forEach(b => b.classList.remove("active"));
+            toolsArray[key].classList.add("active");
+        };
+    });
+}
+
+function attachEditTabTriggers() {
+    document.getElementById("editRotate90").onclick = () => applyEditTransformation(cell => cell.rotation = (cell.rotation + 90) % 360);
+    document.getElementById("editMove1").onclick = () => applyEditTransformation(cell => cell.offsetX += 30);
+    document.getElementById("editMove5").onclick = () => applyEditTransformation(cell => cell.offsetX += 150);
+    document.getElementById("editMove10").onclick = () => applyEditTransformation(cell => cell.offsetX += 300);
+    document.getElementById("editMoveHalf").onclick = () => applyEditTransformation(cell => cell.offsetX += 15);
+    document.getElementById("editMovePoint1").onclick = () => applyEditTransformation(cell => cell.offsetX += 3);
+    document.getElementById("editScaleDown").onclick = () => applyEditTransformation(cell => cell.scale = 0.5);
+    document.getElementById("editScaleUp").onclick = () => applyEditTransformation(cell => cell.scale = 1.5);
+}
+
+function applyEditTransformation(callback) {
+    if(!selectedEditTile) { alert("Select an asset block layout first."); return; }
+    let cell = createdLevelLayout[selectedEditTile.r][selectedEditTile.c];
+    if(cell.type === 'none') return; callback(cell); setupEditorGrid();
+    let idx = (selectedEditTile.r * GRID_COLS) + selectedEditTile.c;
+    editorGrid.children[idx].classList.add("selected-tile"); refreshEditTabStatus(); resetVerificationState();
+}
+
+function resetVerificationState() {
+    verifyStatus.innerText = "Status: Needs Verification"; verifyStatus.style.color = "orange"; postLevelBtn.classList.add("hidden");
+}
+
+searchConfirmBtn.onclick = () => {
+    let targetId = parseInt(searchInput.value);
+    if(targetId < 100 || isNaN(targetId)) { alert("Enter valid Cloud Stage ID parameters (100+)"); return; }
+    let data = localStorage.getItem("KD_LEVEL_" + targetId);
+    if(!data) { alert("Stage not synced inside local storage stack cache."); return; }
+    
+    activeCustomLevelLoaded = JSON.parse(data);
+    currentPlayMode = "custom";
+    searchScreen.classList.add("hidden"); levels.classList.remove("hidden");
+    updateLevelSelectionView();
+};
+</script>
+
+<script>
+function syncLevelTrackFile(srcName) {
+    let currentFile = decodeURIComponent(music.src.split('/').pop());
+    if (currentFile !== srcName) { music.src = srcName; music.load(); }
+}
+
+verifyPlayBtn.onclick = () => {
+    creatorScreen.classList.add("hidden"); game.classList.remove("hidden");
+    currentPlayMode = "verify"; totalAttempts = 0; totalJumps = 0;
+    syncLevelTrackFile("stereo.mp3");
+    assembleActiveMapTrackGrid(createdLevelLayout);
+};
+
+function assembleActiveMapTrackGrid(matrixMap) {
+    activeMode = "cube"; currentGravityDir = 1; music.currentTime = 0; music.play().catch(()=>{});
+    canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight;
+    let groundY = canvas.height - 40;
+    player.y = groundY - player.size; player.dy = 0; player.isGrounded = true; player.rotation = 0;
+    obstacles = []; progress = 0;
+    let cellHeight = (canvas.height - 80) / 7;
+    
+    for(let r = 0; r < GRID_ROWS; r++) {
+        for(let c = 0; c < GRID_COLS; c++) {
+            let item = matrixMap[r][c]; if(item.type === 'none') continue;
+            let blockX = 350 + (c * 48) + (item.offsetX || 0);
+            let blockY = 40 + (r * cellHeight) + (cellHeight / 2) + (item.offsetY || 0);
+            obstacles.push({
+                x: blockX, y: blockY - 14, width: 28 * (item.scale || 1), height: 28 * (item.scale || 1),
+                type: item.type, rotation: item.rotation
+            });
+        }
+    }
+    finishLineProgress = (GRID_COLS * 48) + 450;
+    totalAttempts++; gameRunning = true; isPaused = false;
+    pauseMenu.classList.add("hidden"); endScreen.classList.add("hidden");
+    gameLoop();
+}
+
+playLevel.onclick = () => {
+    levels.classList.add("hidden"); game.classList.remove("hidden");
+    totalAttempts = 0; totalJumps = 0;
+    if(currentPlayMode === "official") bootOfficialLevelTrack(builtInLevels[currentLevelIndex]);
+    else if(currentPlayMode === "custom" && activeCustomLevelLoaded) {
+        syncLevelTrackFile("stereo.mp3");
+        assembleActiveMapTrackGrid(activeCustomLevelLoaded.grid);
+    }
+};
+
+function bootOfficialLevelTrack(lvlObj) {
+    canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight;
+    let groundY = canvas.height - 40; let ceilingY = 40;
+    player.y = groundY - player.size; player.dy = 0; player.isGrounded = true; player.rotation = 0;
+    obstacles = []; progress = 0; finishLineProgress = 21500; activeMode = "cube"; currentGravityDir = 1;
+    
+    syncLevelTrackFile(lvlObj.file);
+    music.currentTime = 0; music.play().catch(()=>{});
+
+    if(lvlObj.id === 1) {
+        for(let i=0; i<30; i++) {
+            let ox = 450 + (i * 550);
+            obstacles.push({ x: ox, y: groundY - 28, width: 28, height: 28, type: i%3==0?'block':'spike' });
+        }
+    } else if(lvlObj.id === 2) {
+        obstacles.push({ x: 300, y: groundY - 80, width: 24, height: 75, type: 'portalShip' });
+        obstacles.push({ x: 10000, y: groundY - 80, width: 24, height: 75, type: 'portalCube' });
+        for(let i=0; i<20; i++) {
+            let ox = 500 + (i * 700);
+            obstacles.push({ x: ox, y: groundY - 28, width: 28, height: 28, type: 'spike' });
+        }
+    } else if(lvlObj.id === 3) {
+        for(let i=0; i<15; i++) {
+            obstacles.push({ x: 600 + (i*1100), y: groundY - 10, width: 26, height: 10, type: 'yellowPad' });
+            obstacles.push({ x: 900 + (i*1100), y: groundY - 28, width: 28, height: 28, type: 'spike' });
+        }
+    } else if(lvlObj.id === 4) {
+        for(let i=0; i<15; i++) {
+            obstacles.push({ x: 500+(i*900), y: groundY-28, width: 28, height: 28, type: 'spike' });
+            obstacles.push({ x: 750+(i*900), y: groundY-65, width: 22, height: 22, type: 'yellowOrb' });
+        }
+    } else if(lvlObj.id === 5) {
+        for(let i=0; i<10; i++) {
+            obstacles.push({ x: 600+(i*1400), y: groundY-85, width: 24, height: 75, type: 'gravPortal' });
+            obstacles.push({ x: 1300+(i*1400), y: ceilingY, width: 28, height: 28, type: 'ceilSpike' });
+            obstacles.push({ x: 1600+(i*1400), y: ceilingY+40, width: 24, height: 75, type: 'gravPortal' });
+        }
+    }
+    else if(lvlObj.id === 6) {
+        finishLineProgress = 16000;
+        let xTrack = 500;
+        for(let i=0; i<8; i++) {
+            obstacles.push({ x: xTrack, y: groundY - 28, width: 28, height: 28, type: 'block' });
+            obstacles.push({ x: xTrack + 150, y: groundY - 28, width: 28, height: 28, type: 'spike' });
+            obstacles.push({ x: xTrack + 350, y: groundY - 10, width: 26, height: 10, type: 'yellowPad' });
+            obstacles.push({ x: xTrack + 550, y: groundY - 70, width: 22, height: 22, type: 'yellowOrb' });
+            obstacles.push({ x: xTrack + 750, y: groundY - 80, width: 24, height: 75, type: 'portalShip' });
+            obstacles.push({ x: xTrack + 1100, y: groundY - 80, width: 24, height: 75, type: 'portalCube' });
+            xTrack += 1600;
+        }
+    }
+    else if(lvlObj.id === 7) {
+        finishLineProgress = 15000;
+        obstacles.push({ x: 400, y: groundY - 80, width: 24, height: 75, type: 'portalShip' });
+        let xTrack = 700;
+        for(let i=0; i<10; i++) {
+            obstacles.push({ x: xTrack, y: groundY - 85, width: 24, height: 75, type: 'gravPortal' });
+            obstacles.push({ x: xTrack + 350, y: ceilingY, width: 28, height: 28, type: 'block' });
+            obstacles.push({ x: xTrack + 600, y: groundY - 28, width: 28, height: 28, type: 'block' });
+            obstacles.push({ x: xTrack + 850, y: ceilingY + 20, width: 24, height: 75, type: 'gravPortal' });
+            xTrack += 1300;
+        }
+    }
+
+    totalAttempts++; gameRunning = true; isPaused = false; gameLoop();
+}
+
+function terminateLoopSequence() { gameRunning = false; cancelAnimationFrame(animationFrameId); }
+exit.onclick = () => { terminateLoopSequence(); music.pause(); game.classList.add("hidden"); if(currentPlayMode === "verify") creatorScreen.classList.remove("hidden"); else levels.classList.remove("hidden"); updateStarsDisplay(); };
+menuBtn.onclick = () => { endScreen.classList.add("hidden"); game.classList.add("hidden"); if(currentPlayMode === "verify") creatorScreen.classList.remove("hidden"); else levels.classList.remove("hidden"); updateStarsDisplay(); updateLevelSelectionView(); };
+
+function handleControlStart() {
+    isKeyHolding = true; if(!gameRunning || isPaused) return;
+    if(activeMode === "cube") {
+        let orbTriggered = false;
+        for(let i=0; i<obstacles.length; i++) {
+            let obs = obstacles[i];
+            if(obs.type === 'yellowOrb') {
+                if(Math.abs((obs.x + obs.width/2) - (player.x + player.size/2)) < 55 && Math.abs((obs.y + obs.height/2) - (player.y + player.size/2)) < 75) {
+                    player.dy = player.orbForce * currentGravityDir; player.isGrounded = false; orbTriggered = true; totalJumps++; break;
+                }
+            }
+        }
+        if(!orbTriggered && player.isGrounded) { player.dy = player.jumpForce * currentGravityDir; player.isGrounded = false; totalJumps++; }
+    }
+}
+function handleControlEnd() { isKeyHolding = false; }
+
+jumpBtn.addEventListener('touchstart', (e) => { e.preventDefault(); handleControlStart(); });
+jumpBtn.addEventListener('touchend', handleControlEnd);
+jumpBtn.addEventListener('mousedown', handleControlStart);
+window.addEventListener('mouseup', handleControlEnd);
+window.addEventListener('keydown', (e) => { if(e.code==='Space'||e.code==='ArrowUp') handleControlStart(); });
+window.addEventListener('keyup', (e) => { if(e.code==='Space'||e.code==='ArrowUp') handleControlEnd(); });
+
+function gameLoop() {
+    if (!gameRunning || isPaused) return;
+    let groundY = canvas.height - 40; let ceilingY = 40;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    progress += gameSpeed;
+    let percent = Math.min(Math.round((progress / finishLineProgress) * 100), 100);
+
+    ctx.fillStyle = activeMode === "cube" ? "#001633" : "#1a0033"; ctx.fillRect(0,0,canvas.width, canvas.height);
+
+    if(config.showPercent) { ctx.fillStyle = "white"; ctx.font = "bold 16px Arial"; ctx.textAlign = "center"; ctx.fillText(`${percent}%`, canvas.width / 2, 25); }
+    if(config.showBar) { ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(canvas.width/4, 32, canvas.width/2, 4); ctx.fillStyle = "#00ff66"; ctx.fillRect(canvas.width/4, 32, (canvas.width/2) * (percent/100), 4); }
+
+    ctx.fillStyle = "#004ea1"; ctx.fillRect(0, groundY, canvas.width, 40);
+    ctx.fillStyle = "#003366"; ctx.fillRect(0, 0, canvas.width, ceilingY);
+
+    if(activeMode === "ship") {
+        let shipAccel = 0.35 * currentGravityDir;
+        if(isKeyHolding) player.dy -= shipAccel; else player.dy += shipAccel;
+        player.y += player.dy; player.dy *= 0.92;
+        if(player.y <= ceilingY) { player.y = ceilingY; player.dy = 0; }
+        if(player.y >= groundY - player.size) { player.y = groundY - player.size; player.dy = 0; }
+        player.rotation = player.dy * 2.2;
+    } else {
+        if(isKeyHolding && player.isGrounded) { player.dy = player.jumpForce * currentGravityDir; player.isGrounded = false; totalJumps++; }
+        player.dy += (player.gravity * currentGravityDir); player.y += player.dy;
+        if(currentGravityDir === 1) {
+            if (player.y >= groundY - player.size) { player.y = groundY - player.size; player.dy = 0; player.isGrounded = true; }
+        } else {
+            if (player.y <= ceilingY) { player.y = ceilingY; player.dy = 0; player.isGrounded = true; }
+        }
+        if (!player.isGrounded) player.rotation += 4.5 * currentGravityDir; else player.rotation = Math.round(player.rotation / 90) * 90;
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        let obs = obstacles[i]; obs.x -= gameSpeed;
+
+        if (obs.type === 'portalShip') {
+            ctx.fillStyle = "#e65100"; ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+            if(player.x + player.size > obs.x && player.x < obs.x + obs.width && player.y + player.size > obs.y && player.y < obs.y + obs.height) activeMode = "ship";
+        } 
+        else if (obs.type === 'portalCube') {
+            ctx.fillStyle = "#00c853"; ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+            if(player.x + player.size > obs.x && player.x < obs.x + obs.width && player.y + player.size > obs.y && player.y < obs.y + obs.height) { activeMode = "cube"; player.rotation = 0; }
+        } 
+        else if(obs.type === 'yellowOrb') {
+            ctx.fillStyle = "#fff59d"; ctx.strokeStyle = "#ffd800"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(obs.x + obs.width/2, obs.y + obs.height/2, obs.width/2, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        }
+        else if(obs.type === 'gravPortal') {
+            ctx.fillStyle = "rgba(142, 36, 170, 0.6)"; ctx.strokeStyle = "#00ffff"; ctx.lineWidth = 3; ctx.fillRect(obs.x, obs.y, obs.width, obs.height); ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
+            if(player.x + player.size > obs.x && player.x < obs.x + obs.width && player.y + player.size > obs.y && player.y < obs.y + obs.height) {
+                if(obs.triggeredFrame !== true) { currentGravityDir *= -1; player.isGrounded = false; obs.triggeredFrame = true; }
+            } else { obs.triggeredFrame = false; }
+        }
+        else if (obs.type === 'yellowPad') {
+            ctx.fillStyle = "#ffeb3b"; ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+            if (player.x + player.size > obs.x && player.x < obs.x + obs.width && player.y + player.size >= obs.y && player.y < obs.y + obs.height) { player.dy = player.padForce * currentGravityDir; player.isGrounded = false; }
+        } 
+        else if (obs.type === 'spike' || obs.type === 'ceilSpike') {
+            ctx.fillStyle = "#ff3d00"; ctx.beginPath();
+            if(obs.type === 'ceilSpike' || (obs.type === 'spike' && currentGravityDir === -1 && obs.y < canvas.height/2)) { ctx.moveTo(obs.x, obs.y); ctx.lineTo(obs.x + obs.width/2, obs.y + obs.height); ctx.lineTo(obs.x + obs.width, obs.y); }
+            else { ctx.moveTo(obs.x, obs.y + obs.height); ctx.lineTo(obs.x + obs.width/2, obs.y); ctx.lineTo(obs.x + obs.width, obs.y + obs.height); }
+            ctx.closePath(); ctx.fill();
+            if (obs.x < player.x + player.size && obs.x + obs.width > player.x && obs.y < player.y + player.size && obs.y + obs.height > player.y) { triggerTrackCrashReset(); return; }
+        } 
+        else if (obs.type === 'block') {
+            ctx.fillStyle = "#00a2ff"; ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+            if (obs.x < player.x + player.size && obs.x + obs.width > player.x && obs.y < player.y + player.size && obs.y + obs.height > player.y) {
+                let blockTopCrash = (currentGravityDir === 1 && player.dy >= 0 && (player.y + player.size - player.dy) <= obs.y + 6);
+                let blockBottomCrash = (currentGravityDir === -1 && player.dy <= 0 && (player.y - player.dy) >= obs.y + obs.height - 6);
+                if (blockTopCrash && currentGravityDir === 1 && activeMode === "cube") { player.y = obs.y - player.size; player.dy = 0; player.isGrounded = true; }
+                else if (blockBottomCrash && currentGravityDir === -1 && activeMode === "cube") { player.y = obs.y + obs.height; player.dy = 0; player.isGrounded = true; }
+                else { triggerTrackCrashReset(); return; }
+            }
+        }
+        if (obs.x + obs.width < -80) obstacles.splice(i, 1);
+    }
+
+    ctx.save(); ctx.translate(player.x + player.size / 2, player.y + player.size / 2); ctx.rotate((player.rotation * Math.PI) / 180);
+    let s = player.size;
+    if(activeCube === "cube-1") { ctx.fillStyle = "#8afb17"; ctx.fillRect(-s/2, -s/2, s, s); ctx.strokeStyle = "#000"; ctx.strokeRect(-s/2, -s/2, s, s); }
+    else if(activeCube === "cube-2") { ctx.fillStyle = "#00e5ff"; ctx.fillRect(-s/2, -s/2, s, s); ctx.strokeStyle = "#ff6c00"; ctx.strokeRect(-s/2, -s/2, s, s); }
+    else if(activeCube === "cube-3") { ctx.fillStyle = "#a020f0"; ctx.fillRect(-s/2, -s/2, s, s); ctx.fillStyle = "#ffd800"; ctx.fillRect(-s/4, -s/4, s/2, s/2); }
+    else if(activeCube === "cube-4") { ctx.fillStyle = "#ffd800"; ctx.fillRect(-s/2, -s/2, s, s); ctx.strokeStyle = "#00ffff"; ctx.strokeRect(-s/3, -s/3, s/1.5, s/1.5); }
+    else if(activeCube === "cube-5") { ctx.fillStyle = "#ff2a94"; ctx.fillRect(-s/2, -s/2, s, s); ctx.fillStyle = "white"; ctx.beginPath(); ctx.arc(0,0,s/4,0,Math.PI*2); ctx.fill(); }
+    else if(activeCube === "cube-6") { ctx.fillStyle = "#ffeb3b"; ctx.fillRect(-s/2, -s/2, s, s); ctx.fillStyle = "black"; ctx.fillRect(-s/4,-s/4,s/2,s/2); }
+    else if(activeCube === "cube-7") { ctx.fillStyle = "#00e676"; ctx.fillRect(-s/2, -s/2, s, s); ctx.strokeStyle = "#d500f9"; ctx.strokeRect(-s/4,-s/4,s/2,s/2); }
+    else if(activeCube === "cube-8") { ctx.fillStyle = "#3d5afe"; ctx.fillRect(-s/2, -s/2, s, s); ctx.fillStyle = "#ffea00"; ctx.fillRect(-s/2, -s/6, s, s/3); }
+    else if(activeCube === "ship-1") { ctx.fillStyle = "#ff9100"; ctx.beginPath(); ctx.moveTo(-s/2, s/2); ctx.lineTo(s/2, 0); ctx.lineTo(-s/2, -s/2); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+
+    if (progress >= finishLineProgress || (obstacles.length === 0 && progress > 1200)) { handleLevelCompletionEvent(); return; }
+    animationFrameId = requestAnimationFrame(gameLoop);
+}
+
+function triggerTrackCrashReset() { terminateLoopSequence(); if(currentPlayMode === "verify") assembleActiveMapTrackGrid(createdLevelLayout); else if (currentPlayMode === "custom") assembleActiveMapTrackGrid(activeCustomLevelLoaded.grid); else bootOfficialLevelTrack(builtInLevels[currentLevelIndex]); }
+
+function handleLevelCompletionEvent() {
+    terminateLoopSequence(); music.pause(); endTitle.innerText = "STAGE PASSED!";
+    resAttempts.innerText = totalAttempts; resJumps.innerText = totalJumps; endScreen.classList.remove("hidden");
+    if(currentPlayMode === "official") {
+        let currentLvl = builtInLevels[currentLevelIndex];
+        let cacheKey = "Lvl_" + currentLvl.id + "_Done";
+        if(localStorage.getItem(cacheKey) !== "true") { totalStars += currentLvl.stars; localStorage.setItem("totalStars_v12", totalStars); localStorage.setItem(cacheKey, "true"); }
+    } else if(currentPlayMode === "custom") { localStorage.setItem("Online_Lvl_Done", "true"); }
+    else if(currentPlayMode === "verify") { verifyStatus.innerText = "Status: Verified! Ready to Post."; verifyStatus.style.color = "lime"; postLevelBtn.classList.remove("hidden"); }
+}
+
+postLevelBtn.onclick = () => {
+    if(!currentUserAccount) { alert("Hindi Pwede Mag Post! Kailangan muna mag Sign In sa SIGN IN TAB."); creatorScreen.classList.add("hidden"); accountScreen.classList.remove("hidden"); return; }
+    
+    updateNextIdCounter();
+    let uniqueSequentialId = parseInt(localStorage.getItem("KD_NEXT_LEVEL_ID")) || 100;
+    let name = customLevelName.value.trim() || "Unnamed Map";
+    
+    let packedLevel = {
+        id: uniqueSequentialId,
+        name: name,
+        grid: createdLevelLayout,
+        diff: "UNRATED", icon: "🔥", rate: "Needs Mod Decision",
+        author: currentUserAccount + (currentUserIsMod ? ` (${activeModBadge} ${activeModTierName})` : ""),
+        likes: 0, dislikes: 0, comments: []
+    };
+    
+    localStorage.setItem("KD_LEVEL_" + uniqueSequentialId, JSON.stringify(packedLevel));
+    localStorage.setItem("Posted_Lvl_Done", "true"); 
+    
+    pubnub.publish({
+        channel: 'keometry_dash_global_cloud',
+        message: { action: "post_level", levelData: packedLevel }
+    });
+    
+    alert(`Level Posted to Real Network Cloud!\nNAME: ${name}\nAUTHOR: ${currentUserAccount}\nCLOUD LEVEL ID: ${uniqueSequentialId}`);
+    
+    resetVerificationState();
+    createdLevelLayout = Array.from({ length: GRID_ROWS }, () => Array.from({ length: GRID_COLS }, () => ({ type: 'none', rotation: 0, scale: 1.0, offsetX: 0, offsetY: 0 })));
+    selectedEditTile = null; setupEditorGrid(); updateNextIdCounter();
+    creatorScreen.className = "screen hidden"; menu.className = "screen";
+};
+
+pauseBtn.onclick = (e) => { e.stopPropagation(); isPaused = true; music.pause(); pauseMenu.classList.remove("hidden"); };
+resumeBtn.onclick = () => { config.showHitboxes = hitboxToggle.checked; config.showPercent = percentToggle.checked; config.showBar = barToggle.checked; pauseMenu.classList.add("hidden"); isPaused = false; music.play().catch(()=>{}); gameLoop(); };
+</script>
+</body>
+</html>
